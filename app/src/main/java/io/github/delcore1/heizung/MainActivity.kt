@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -103,6 +104,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -285,6 +287,11 @@ class MainActivity : ComponentActivity() {
         call(c.domain, c.service, JSONObject(c.data))
     }
 
+    private fun setBaseTemp(b: BaseTemp, value: Double) {
+        val c = wishCall(b.entity, value) ?: return
+        call(c.domain, c.service, JSONObject(c.data))
+    }
+
     private fun setMode(h: HouseState, r: RoomState, mode: Betriebsart) {
         val script = h.betriebsartScript.takeIf { it.startsWith("script.") } ?: return
         call("script", script.removePrefix("script."), JSONObject().put("raum", r.id).put("modus", mode.wert))
@@ -440,6 +447,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Grundtemperaturen fuers ganze Haus (Komfort, Nacht, Abwesend ...),
+                // nur wenn HA sie in haus.grundwerte[] freigibt.
+                if (snap.house.baseTemps.isNotEmpty()) {
+                    item {
+                        Column(Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("GRUNDTEMPERATUREN", color = TextDim, fontSize = 12.sp, letterSpacing = 1.sp)
+                            snap.house.baseTemps.forEach { BaseTempRow(it) }
+                        }
+                    }
+                }
+
                 item {
                     Column(Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ZULETZT", color = TextDim, fontSize = 12.sp, letterSpacing = 1.sp)
@@ -471,6 +489,46 @@ class MainActivity : ComponentActivity() {
                 },
                 dismissButton = { TextButton(onClick = { confirmAllOff = false }) { Text("Abbrechen") } },
             )
+        }
+    }
+
+    /**
+     * Eine Zeile "Komfort  -  23,0°  +". Wie beim Raumregler wird erst 0,7 s
+     * nach dem letzten Tipp gesendet, damit mehrere Tipps ein Aufruf bleiben.
+     */
+    @Composable
+    private fun BaseTempRow(b: BaseTemp) {
+        var local by remember(b.entity) { mutableStateOf(b.value ?: b.min) }
+        var pending by remember(b.entity) { mutableStateOf<Double?>(null) }
+        LaunchedEffect(b.value) { if (pending == null && b.value != null) local = b.value }
+        LaunchedEffect(pending) {
+            val p = pending ?: return@LaunchedEffect
+            delay(700)
+            setBaseTemp(b, p)
+            pending = null
+        }
+        val enabled = b.value != null
+        val haptic = LocalHapticFeedback.current
+        fun setLocal(v: Double) {
+            val stepped = ((v / b.step).roundToInt() * b.step).coerceIn(b.min, b.max)
+            if (stepped != local) {
+                local = stepped; pending = stepped
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Tile).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(b.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                val sub = if (pending != null) "wird gesendet …" else b.hint
+                if (sub.isNotBlank()) Text(sub, color = TextDim, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            StepButton("–", enabled && local > b.min) { setLocal(local - b.step) }
+            Text("${fmt(if (enabled) local else null)}°", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light,
+                modifier = Modifier.padding(horizontal = 10.dp).widthIn(min = 64.dp), textAlign = TextAlign.Center)
+            StepButton("+", enabled && local < b.max) { setLocal(local + b.step) }
         }
     }
 

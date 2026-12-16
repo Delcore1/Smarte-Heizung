@@ -83,6 +83,21 @@ data class RoomState(
     val hint: String,
 )
 
+/**
+ * Hausweiter Temperatur-Regler (z. B. Komfort, Nacht, Abwesend), den HA in
+ * haus.grundwerte[] freigibt. Nur input_number.* / number.* - nie climate.*,
+ * denn diese Werte liest die Logik in HA, sie gehoeren keinem Thermostat.
+ */
+data class BaseTemp(
+    val label: String,
+    val hint: String,
+    val entity: String,
+    val value: Double?,
+    val min: Double,
+    val max: Double,
+    val step: Double,
+)
+
 data class HouseState(
     val mode: String,
     val modeOptions: List<String>,
@@ -105,6 +120,8 @@ data class HouseState(
     val weather: String = "",
     /** Sonne ueber dem Horizont? */
     val isDay: Boolean = true,
+    /** Grundtemperaturen fuer das ganze Haus (leer = Bereich ausgeblendet). */
+    val baseTemps: List<BaseTemp> = emptyList(),
 )
 
 data class Snapshot(val version: Int, val house: HouseState, val rooms: List<RoomState>) {
@@ -147,6 +164,19 @@ fun parseStatus(json: JSONObject): Snapshot {
         remoteUrl = h.str("fernzugriff_url"),
         weather = h.str("wetter"),
         isDay = if (h.has("tag") && !h.isNull("tag")) h.optBoolean("tag", true) else true,
+        baseTemps = h.optJSONArray("grundwerte").objects().mapNotNull { g ->
+            val entity = g.str("entity").trim()
+            if (entity.substringBefore('.', "") !in setOf("input_number", "number") || entity.contains(',')) return@mapNotNull null
+            BaseTemp(
+                label = g.str("label", entity),
+                hint = g.str("hinweis"),
+                entity = entity,
+                value = g.dbl("wert"),
+                min = g.dbl("min") ?: 5.0,
+                max = g.dbl("max") ?: 30.0,
+                step = (g.dbl("schritt") ?: 0.5).takeIf { it > 0 } ?: 0.5,
+            )
+        },
     )
     val rooms = json.optJSONArray("raeume").objects().map { r ->
         RoomState(

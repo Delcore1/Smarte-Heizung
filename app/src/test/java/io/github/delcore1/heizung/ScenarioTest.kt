@@ -214,4 +214,41 @@ class ScenarioTest {
         assertEquals("climate.wohnzimmer_1,climate.wohnzimmer_2", wz.wishEntity)
         assertEquals("2", wz.infos.first { it.label == "Thermostate" }.value)
     }
+
+    // ------------------------------------------------------------ Grundtemperaturen
+
+    @Test fun grundwerte_werdenGelesen() {
+        val j = live()
+        j.getJSONObject("haus").put("grundwerte", org.json.JSONArray()
+            .put(JSONObject().put("label", "Komfort").put("hinweis", "Wohn-/Esszimmer").put("entity", "input_number.heizung_temp_komfort")
+                .put("wert", 23.0).put("min", 10.0).put("max", 30.0).put("schritt", 0.5))
+            .put(JSONObject().put("label", "Nacht").put("entity", "input_number.heizung_temp_nachtmodus").put("wert", 19.0).put("max", 20.0)))
+        val g = parseStatus(j).house.baseTemps
+        assertEquals(listOf("Komfort", "Nacht"), g.map { it.label })
+        assertEquals(23.0, g[0].value!!, 0.0)
+        assertEquals("Wohn-/Esszimmer", g[0].hint)
+        assertEquals(5.0, g[1].min, 0.0)     // fehlt -> Standard
+        assertEquals(20.0, g[1].max, 0.0)
+        assertEquals(0.5, g[1].step, 0.0)
+        val c = wishCall(g[0].entity, 22.5)!!
+        assertEquals("input_number", c.domain)
+        assertEquals("set_value", c.service)
+    }
+
+    /** Grundwerte nur ueber Helfer - ein Thermostat oder leere Entitaet wird verworfen. */
+    @Test fun grundwerte_nurHelfer() {
+        val j = live()
+        j.getJSONObject("haus").put("grundwerte", org.json.JSONArray()
+            .put(JSONObject().put("label", "Falsch").put("entity", "climate.buro").put("wert", 20.0))
+            .put(JSONObject().put("label", "Leer").put("entity", ""))
+            .put(JSONObject().put("label", "Zwei").put("entity", "input_number.a,input_number.b"))
+            .put(JSONObject().put("label", "Ok").put("entity", "input_number.heizung_temp_abwesend").put("wert", JSONObject.NULL)))
+        val g = parseStatus(j).house.baseTemps
+        assertEquals(listOf("Ok"), g.map { it.label })
+        assertNull(g[0].value)
+    }
+
+    @Test fun alteAntwortOhneGrundwerte_bereichLeer() {
+        assertTrue(parseStatus(live()).house.baseTemps.isEmpty())
+    }
 }

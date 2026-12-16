@@ -16,6 +16,7 @@ Bedient wird nur, was hier genannt ist.
 | `pumpe_laeuft`, `letzte_aktion`, `fakten` | ja/nein, Text, Textliste | Bereich „Zuletzt“ | – |
 | `betriebsart_script` | `script.*` mit Feldern `raum`, `modus` (`aus`/`automatik`/`heizen`) | Umschalter Aus/Automatik/Heizen | Umschalter ausgeblendet |
 | `fernzugriff_url` | `https://…` | wird als Adresse „unterwegs“ übernommen, wenn dort nichts steht | – |
+| `grundwerte[]` | `{label, hinweis, entity, wert, min, max, schritt}` | Bereich „Grundtemperaturen“ auf dem Startbildschirm mit −/+ (z. B. Komfort, Nacht, Abwesend). Nur `input_number.*`/`number.*` → `set_value` | Bereich ausgeblendet |
 
 ## `raeume[]`
 | Feld | Bedeutung |

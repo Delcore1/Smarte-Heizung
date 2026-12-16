@@ -3,6 +3,11 @@
 Neueste oben. Die Versionsnummer vergibt GitHub beim Bauen (`1.0.<Laufnummer>`).
 Der oberste Abschnitt erscheint als Text im Release und in der Update-Meldung der App.
 
+## Grundtemperaturen
+
+- Neuer Bereich **Grundtemperaturen** auf dem Startbildschirm: hausweite Werte wie Komfort, Nacht und Abwesend direkt mit − und + verstellen.
+- Welche Regler erscheinen, bestimmt Home Assistant (`haus.grundwerte` in der Status-Antwort, siehe `homeassistant/FORMAT.md`). Ohne Eintrag bleibt der Bereich ausgeblendet – ältere Vorlagen funktionieren unverändert.
+
 ## Kleines Update
 
 - In den Einstellungen steht jetzt, wo man Fehler und Ideen meldet (GitHub-Issues).
